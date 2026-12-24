@@ -90,5 +90,5 @@ Existing differences from `ui-standard`. They are not precedent, and fixing them
 - In dark mode the white text on `primary`, `success`, `warning` and `danger` buttons is below 4.5:1 contrast (`public/styles.css:306-331`).
 - `--radius-sm` is used but never defined (`:147`).
 - `.notice` uses a colored side bar (`:386`), and forecast cards use emoji (`web/pages.js:500-504`); `ui-standard` bans both.
-- Buttons, nav links and the theme toggle are 32 to 40px tall, under 44px (`public/styles.css:190-191`, `:228`, `:302`, `:493`).
-- Form controls inherit the body size; `.btn` and labels use `0.95rem`.
+- Standard buttons, nav links and the theme toggle are 32 to 40px tall, under 44px (`public/styles.css:190-191`, `:228`, `:302`, `:493`). The inline Explain button has no minimum height and is smaller (`:830-841`).
+- Text is under 16px on controls: labels and the fields inside them, and `.btn`, are `0.95rem`; the chart range control and `.btn-sm` are `0.875rem` (`public/styles.css:301`, `:415-425`, `:492`, `:755-765`).
