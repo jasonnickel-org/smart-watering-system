@@ -32,7 +32,7 @@ Use the tokens in `public/styles.css`. Light is `:root` (`public/styles.css:1-47
 | `--code-bg` | `#eef2f7` | `#334155` |
 | `--meter-track` | `#e4e7eb` | `#334155` |
 
-Meanings: success is Live or Water done, warning is Shadow, Skip or caution, danger is failure or stale (`web/pages.js:465-475`, `:720`, `:814`).
+Meanings: success is Live mode, fresh weather, or a WATER decision; warning is Shadow mode on the dashboard, Skip or caution; danger is failure or stale (`web/pages.js:465-475`, `:720`, `:814`). A green "Water" badge is a decision, not proof water ran: it also shows on shadow and failed runs, which add their own badge. In History the Shadow badge is neutral (`:814`).
 
 Scales: spacing `--space-1` to `--space-8` (4 to 32px) and type `--text-xs` to `--text-xl` (`public/styles.css:5-19`). Font: the system stack, no web fonts (`:82`).
 
@@ -51,14 +51,14 @@ Scales: spacing `--space-1` to `--space-8` (4 to 32px) and type `--text-xs` to `
 | A table | `table` inside `.table-wrapper` (`public/styles.css:497-521`) | - | - |
 | A live-watering action | a form with `data-confirm` that names what will happen (`web/pages.js:560-567`, `public/ai.js:22-27`) | - | a live action with no confirm |
 | Data in HTML | `escapeHtml()` | - | unescaped data |
-| A form post | `csrfField()` | - | a post without it |
+| A form post | `csrfField()` | - | a signed-in post without it (the login form is the one exception, `web/routes.js:241-247`) |
 
-Phone layout is at 640px and narrower, a two-column step at 768px (`public/styles.css:1112-1214`). Reduced motion is honored (`:1217`). A skip link and `aria-current` on the nav are in the shell.
+At 768px and narrower `.grid-2` is one column and the forecast is two; the rest of the phone layout applies at 640px and narrower (`public/styles.css:1112-1214`). Reduced motion is honored (`:1217`). A skip link and `aria-current` on the nav are in the shell.
 
 ## States as they exist today
 
 - **Loading:** server pages arrive complete. In-page fetches change the button text and show a sentence: "Thinking...", "Asking your yard...", "Analyzing trends...", "Looking Up...", "Loading Monthly View..." (`public/ai.js:55-56`, `:101`, `:145`, `:218`, `public/satellite.js:64-69`). Charts have no loading state.
-- **Empty:** a helper sentence: "No moisture data yet. Run a cycle first." (`web/pages.js:544`), "No runs in this time period." (`web/pages.js:818`). Sections with no data (forecast, meter) are left out (`web/pages.js:508`, `:737`). A chart with no rows stays blank (`public/charts-page.js:42`).
+- **Empty:** a helper sentence, for example "No runs in this time period." (`web/pages.js:818`). Sections with no data (soil moisture, forecast, meter) are left out (`web/pages.js:747`, `:508`, `:737`). A chart with no rows stays blank (`public/charts-page.js:42`).
 - **Setup not done:** a warning card with a "Open Guided Setup" button (`web/pages.js:708-714`).
 - **Error:** notice banner with `role="alert"` (`web/html.js:60-65`); red sentences for failed fetches, "Request failed. Check your connection." (`public/ai.js:76`); a warning card with a "Retry Monthly View" button on the satellite page (`public/satellite.js:98-100`). Server 403, 404 and 500 are bare text (`web/routes.js:250-264`). A chart load failure goes to the console only (`public/charts-page.js:295`).
 - **Stale:** the weather line shows a "Stale" badge with its age (`web/pages.js:470-475`).
@@ -72,9 +72,9 @@ Phone layout is at 640px and narrower, a two-column step at 768px (`public/style
 
 Decided (as written in the code):
 
-- Shadow mode is the safe default and is labeled wherever actions appear (`web/pages.js:144`, `:755`).
-- Modeled values are labeled as estimates (`web/pages.js:749`).
-- Theme follows the device until the toggle is used (`public/theme.js:8-27`).
+- The setup form and guided setup default to Shadow mode (`web/pages.js:144`, `web/forms.js:92`, `setup.js:252`), and the dashboard says which mode is on (`web/pages.js:720`, `:755`). The runtime reads a missing `SHADOW_MODE` as Live (`env.js:102-108`).
+- The dashboard labels modeled moisture as estimates (`web/pages.js:749`). The Charts page does not (`charts.js:171`, `public/charts-page.js:235`).
+- Until the toggle is used, theme is taken from the device when the page loads (`public/theme.js:8-27`, `:49`).
 
 Open (the code does not settle these; ask):
 
