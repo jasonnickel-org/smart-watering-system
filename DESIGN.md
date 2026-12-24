@@ -2,6 +2,8 @@
 
 The look the web UI already has, written down. It is not a redesign. If a case is not covered here or in the code, ask; do not invent a color, part or rule.
 
+This file records the current build; it is not an approved final design and must not be cited as the owner's approval.
+
 This file covers screens. `deploy/n8n-workflows/DESIGN.md` is unrelated (workflow design). Precedence: the maintainer's words, then this file and the tokens, then the `ui-standard` guidance. Paths are under `src/`.
 
 ## Colors
@@ -70,7 +72,7 @@ At 768px and narrower `.grid-2` is one column and the forecast is two; the rest 
 
 ## Decided and open
 
-Decided (as written in the code):
+As built (in the code today, no owner sign-off on record):
 
 - The setup form and guided setup default to Shadow mode (`web/pages.js:144`, `web/forms.js:92`, `setup.js:252`), and the dashboard says which mode is on (`web/pages.js:720`, `:755`). The runtime reads a missing `SHADOW_MODE` as Live (`env.js:102-108`).
 - The dashboard labels modeled moisture as estimates (`web/pages.js:749`). The Charts page does not (`charts.js:171`, `public/charts-page.js:235`).
