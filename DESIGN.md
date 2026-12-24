@@ -49,7 +49,7 @@ Scales: spacing `--space-1` to `--space-8` (4 to 32px) and type `--text-xs` to `
 | Result of a form post | a `msg` code added to `currentNotice()`, shown by `noticeBanner()` (`web/html.js:39-66`) | a new banner | raw error text in the URL |
 | A form | `.form-grid` / `.form-row` with a visible `label`; `secretField()` for secrets (`web/pages.js:58-78`) | placeholder as the only label | a saved secret echoed back into its own field |
 | A table | `table` inside `.table-wrapper` (`public/styles.css:497-521`) | - | - |
-| A live-watering action | a form with `data-confirm` that names what will happen (`web/pages.js:560-567`, `public/ai.js:22-27`) | - | a live action with no confirm |
+| A live-watering action | a form with `data-confirm` that names what will happen (`web/pages.js:560-567`, `public/ai.js:22-27`) | - | a button that starts watering or flips Shadow mode with no confirm |
 | Data in HTML | `escapeHtml()` | - | unescaped data |
 | A form post | `csrfField()` | - | a signed-in post without it (the login form is the one exception, `web/routes.js:241-247`) |
 
@@ -88,7 +88,8 @@ Existing differences from `ui-standard`. They are not precedent, and fixing them
 
 - Hard-coded colors outside the tokens: moisture bar (`web/html.js:30`), the status page, chart palette including a purple (`public/charts-page.js:6-14`; an unused copy in `charts.js`), satellite legend (`web/pages.js:960-964`), forecast sunny edge and satellite placeholder (`public/styles.css:669`, `:892`), skip link text and overlay notes (`:102`, `:941-947`), metric tints (`:1000-1006`), and `#0b5fff` in `web/html.js` `theme-color` and `public/manifest.json`.
 - In dark mode the white text on `primary`, `success`, `warning` and `danger` buttons is below 4.5:1 contrast (`public/styles.css:306-331`).
+- The Mode select in Settings can switch to Live with no confirm (`web/pages.js:143-146`).
 - `--radius-sm` is used but never defined (`:147`).
 - `.notice` uses a colored side bar (`:386`), and forecast cards use emoji (`web/pages.js:500-504`); `ui-standard` bans both.
 - Standard buttons, nav links and the theme toggle are 32 to 40px tall, under 44px (`public/styles.css:190-191`, `:228`, `:302`, `:493`). The inline Explain button has no minimum height and is smaller (`:830-841`).
-- Text is under 16px on controls: labels and the fields inside them, and `.btn`, are `0.95rem`; the chart range control and `.btn-sm` are `0.875rem` (`public/styles.css:301`, `:415-425`, `:492`, `:755-765`).
+- Some control text is under 16px: labels and `.btn` are `0.95rem`; the chart range control (a select inside its label) and `.btn-sm` are `0.875rem` (`public/styles.css:301`, `:415-425`, `:492`, `:755-765`).
