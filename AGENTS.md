@@ -1,4 +1,5 @@
 # smart-watering-system - Codex
+Security: read `SECURITY.md` before judging risk or reviewing a change (what is not a worry, what is guarded, what to report).
 Globals: `/Users/jasonnickel/.codex/AGENTS.md`, agents, skills.
 Project: Node Rachio watering controller. Irrigation activation, shadow/live mode, setup/go-live, and device/service creds are high-risk.
 Workflow: classify before edit. Scout for read-only mapping/tests; routine executor for <=2-file edits; risk reviewer for live watering, scheduler/device control, credentials, safety; git-workflow for local git mechanics.

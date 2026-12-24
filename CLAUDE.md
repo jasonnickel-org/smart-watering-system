@@ -1,4 +1,5 @@
 # smart-watering-system - Claude
+Security: read `SECURITY.md` before judging risk or reviewing a change (what is not a worry, what is guarded, what to report).
 Read global `/Users/jasonnickel/.claude/CLAUDE.md`; use global skills/agents. Local-only notes below.
 Project: Node.js Rachio watering controller. Hardware/live-system behavior needs explicit care and narrow verification.
 Classify before edit. Opus: architecture, live-control/hardware, security, public CLI, >3 files, unclear bugs, final review. Sonnet: routine/test/docs/lint/narrow edits. Haiku: recon.
