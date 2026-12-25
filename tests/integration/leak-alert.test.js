@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ReadableStream } from 'node:stream/web';
@@ -129,6 +131,28 @@ describe('Water meter leak alert', () => {
       assert.equal(alerts.length, 2);
     });
   }
+
+  it('does not take a sign-in page for a delivered alert', async () => {
+    const server = createServer((req, res) => {
+      if (req.url === '/login') res.end('<h1>Sign in</h1>');
+      else res.writeHead(302, { Location: '/login' }).end();
+    }).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+      usage = meterReadings(500, { [dayAgo(2)]: 9000 });
+      webhookReply = init => ORIGINAL_FETCH(`http://127.0.0.1:${server.address().port}/notify`, init);
+      await refreshUtilityUsage({});
+      assert.equal(alerts.length, 1);
+      assert.equal(getSystemState(`usage_anomaly_alerted_${dayAgo(2)}`), null);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+
+    webhookReply = accept;
+    await refreshUtilityUsage({});
+    assert.equal(alerts.length, 2);
+  });
 
   it('gives up on a webhook that never answers and tries again on the next scan', async () => {
     usage = meterReadings(500, { [dayAgo(3)]: 9000, [dayAgo(2)]: 9000 });

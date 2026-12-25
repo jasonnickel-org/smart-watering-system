@@ -130,7 +130,7 @@ Final live rain check before any command is sent. Verify step confirms Rachio ac
 
 **Bill reconciliation.** Parses utility bills, extracts usage + tier breakdowns + fees, tracks rate-regime changes over time. Detects when modeled cost diverges from actual billed cost.
 
-**Anomaly detection.** Daily scan of AquaHawk data flags any single day over 10x the trailing 30-day median as a possible leak or stuck zone. Logs at ERROR level and sends one webhook alert per flagged day. Retroactively validated against real incidents.
+**Anomaly detection.** Daily scan of AquaHawk data flags any single day at 10x the trailing 30-day median or more, and at least 5,000 gallons (`leak_alert_gallons_per_day` in `restrictions.yaml` changes that floor), as a possible leak or stuck zone. Logs at ERROR level and sends one webhook alert per flagged day. Retroactively validated against real incidents.
 
 **Decision-Command-Verify.** Three-phase logging per run. State is never corrupted by failed commands. Watchdog catches silent failures.
 

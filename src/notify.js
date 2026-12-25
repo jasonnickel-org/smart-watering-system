@@ -10,7 +10,7 @@ const WEBHOOK_URL = process.env.N8N_WEBHOOK_URL;
 const NOTIFY_TIMEOUT_MS = 10000;
 
 /**
- * Send a notification. Resolves to true only when the webhook accepted it.
+ * Send a notification. Resolves to true only when the webhook itself accepted it.
  *
  * @param {string} type - Notification category (watchdog, weather, summary, alert)
  * @param {string} severity - info, warning, critical
@@ -43,8 +43,12 @@ export async function notify(type, severity, subject, message, data = {}) {
       }),
     });
 
-    if (response.ok) return true;
-    log(0, `Notification webhook returned ${response.status}`);
+    // A redirect can end on a sign-in page that answers 200, so it proves nothing.
+    // It is still followed, because some redirects do deliver the alert.
+    if (response.ok && !response.redirected) return true;
+    log(0, response.redirected
+      ? 'Notification webhook redirected, delivery not confirmed. Set N8N_WEBHOOK_URL to the final address'
+      : `Notification webhook returned ${response.status}`);
   } catch (err) {
     log(0, `Notification webhook failed: ${err.message}`);
   } finally {

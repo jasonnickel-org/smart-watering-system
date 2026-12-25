@@ -336,7 +336,7 @@ describe('Web routes', () => {
 
     const baseUrl = await startServer({ appRoot });
     const outcome = {};
-    for (const minutes of ['0', '4', '10', '3']) {
+    for (const minutes of ['0', '4', '10', '1', '3']) {
       const response = await fetch(`${baseUrl}/action/smoke-test`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -346,15 +346,18 @@ describe('Web routes', () => {
       outcome[minutes] = new URL(response.headers.get('location'), baseUrl).searchParams.get('msg');
     }
     assert.deepEqual(outcome, {
-      0: 'settings-error', 4: 'settings-error', 10: 'settings-error', 3: 'smoke-started',
+      0: 'settings-error', 4: 'settings-error', 10: 'settings-error', 1: 'smoke-started', 3: 'smoke-started',
     });
 
     const deadline = Date.now() + 10000;
-    const launches = () => (existsSync(launchLog) ? readFileSync(launchLog, 'utf8') : '');
-    while (!launches() && Date.now() < deadline) {
+    const launches = () => (existsSync(launchLog) ? readFileSync(launchLog, 'utf8').trim().split('\n').sort() : []);
+    while (launches().length < 2 && Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 25));
     }
-    assert.equal(launches(), 'smoke-test --zone 1 --minutes 3 --yes\n');
+    assert.deepEqual(launches(), [
+      'smoke-test --zone 1 --minutes 1 --yes',
+      'smoke-test --zone 1 --minutes 3 --yes',
+    ]);
   });
 
   it('persists the next-steps checklist selections', async () => {
