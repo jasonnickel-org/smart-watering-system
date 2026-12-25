@@ -1,7 +1,7 @@
 import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,7 +23,7 @@ function makeTempDir() {
   return dir;
 }
 
-async function startServer({ password = '' } = {}) {
+async function startServer({ password = '', appRoot = process.cwd() } = {}) {
   const dir = makeTempDir();
   initDB(join(dir, 'state.db'));
   initAuth(password);
@@ -31,7 +31,7 @@ async function startServer({ password = '' } = {}) {
   const handler = createRequestHandler({
     host: '127.0.0.1',
     port: 0,
-    appRoot: process.cwd(),
+    appRoot,
     envPath: join(dir, '.env'),
     zonesPath: join(process.cwd(), 'zones.yaml'),
     publicDir: join(process.cwd(), 'src', 'public'),
@@ -324,6 +324,37 @@ describe('Web routes', () => {
     assert.equal(payload.analysis.strongestMonth.monthLabel, 'Mar 2026');
     assert.match(payload.analysis.readingGuide[0], /fixed alignment image/i);
     assert.match(payload.analysis.limitations[0], /10 meters wide/i);
+  });
+
+  it('only reports a zone test as started for lengths the command accepts', async () => {
+    // Stand-in for src/cli.js, so no test can ever reach the real watering command.
+    const appRoot = makeTempDir();
+    const launchLog = join(appRoot, 'launches.txt');
+    mkdirSync(join(appRoot, 'src'));
+    writeFileSync(join(appRoot, 'src', 'cli.js'),
+      `require('node:fs').appendFileSync(${JSON.stringify(launchLog)}, process.argv.slice(2).join(' ') + '\\n');`);
+
+    const baseUrl = await startServer({ appRoot });
+    const outcome = {};
+    for (const minutes of ['0', '4', '10', '3']) {
+      const response = await fetch(`${baseUrl}/action/smoke-test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ zone: '1', minutes }),
+        redirect: 'manual',
+      });
+      outcome[minutes] = new URL(response.headers.get('location'), baseUrl).searchParams.get('msg');
+    }
+    assert.deepEqual(outcome, {
+      0: 'settings-error', 4: 'settings-error', 10: 'settings-error', 3: 'smoke-started',
+    });
+
+    const deadline = Date.now() + 10000;
+    const launches = () => (existsSync(launchLog) ? readFileSync(launchLog, 'utf8') : '');
+    while (!launches() && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    assert.equal(launches(), 'smoke-test --zone 1 --minutes 3 --yes\n');
   });
 
   it('persists the next-steps checklist selections', async () => {

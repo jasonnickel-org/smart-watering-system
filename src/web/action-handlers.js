@@ -231,7 +231,7 @@ export function handleSmokeTest(_req, res, body, context) {
   if (!Number.isFinite(zone) || zone < 1 || zone > 16) {
     return redirect(res, '/?msg=settings-error');
   }
-  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 10) {
+  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 3) { // same limit as the smoke-test command
     return redirect(res, '/?msg=settings-error');
   }
   runCliInBackground(['smoke-test', '--zone', String(zone), '--minutes', String(minutes), '--yes'], 'Smoke test via web UI', context.appRoot);

@@ -8,7 +8,7 @@ import { log } from './log.js';
 const WEBHOOK_URL = process.env.N8N_WEBHOOK_URL;
 
 /**
- * Send a notification.
+ * Send a notification. Resolves to true only when the webhook accepted it.
  *
  * @param {string} type - Notification category (watchdog, weather, summary, alert)
  * @param {string} severity - info, warning, critical
@@ -21,7 +21,7 @@ export async function notify(type, severity, subject, message, data = {}) {
 
   if (!WEBHOOK_URL) {
     log(2, 'No N8N_WEBHOOK_URL configured, notification logged only');
-    return;
+    return false;
   }
 
   try {
@@ -38,12 +38,12 @@ export async function notify(type, severity, subject, message, data = {}) {
       }),
     });
 
-    if (!response.ok) {
-      log(0, `Notification webhook returned ${response.status}`);
-    }
+    if (response.ok) return true;
+    log(0, `Notification webhook returned ${response.status}`);
   } catch (err) {
     log(0, `Notification webhook failed: ${err.message}`);
   }
+  return false;
 }
 
 /**

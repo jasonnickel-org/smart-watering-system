@@ -3,6 +3,7 @@
 // decision engine, advisor, and tuning system. Called after each daily run.
 
 import { log } from '../log.js';
+import { notify } from '../notify.js';
 import CONFIG from '../config.js';
 import { calculateDailyET } from './et.js';
 import { compareET, getYesterdayReferenceET } from '../api/coagmet.js';
@@ -11,7 +12,7 @@ import { getSoilProfile } from '../api/usda-soil.js';
 import {
   logETValidation, getRecentETValidation,
   getCachedSoilSurvey, getNDVIHistory,
-  getUtilityUsage,
+  getUtilityUsage, getSystemState, setSystemState,
 } from '../db/state.js';
 import { aquaHawkFromConfig, flattenTimesery } from '../api/aquahawk.js';
 import { bulkUpsertUtilityUsage } from '../db/state.js';
@@ -223,9 +224,26 @@ export async function runDailyIntegrations(ctx, month) {
 }
 
 /**
+ * Notify once per flagged day. The scan sees the same day for two weeks, so the
+ * day is remembered, but only after the webhook accepted the alert.
+ */
+async function alertUsageAnomaly({ date, gallons, trailing_median: usual }) {
+  const key = `usage_anomaly_alerted_${date}`;
+  if (getSystemState(key)) return;
+
+  const delivered = await notify('alert', 'critical', 'Possible water leak or stuck zone',
+    `Your water meter recorded ${gallons.toFixed(0)} gallons on ${date}. ` +
+    `A usual day is about ${usual.toFixed(0)} gallons. ` +
+    'Check for a leak or a sprinkler zone that did not shut off.',
+    { date, gallons, usualGallons: usual });
+
+  if (delivered) setSystemState(key, 'true');
+}
+
+/**
  * Pull the last 14 days of AquaHawk usage and flag any day that exceeds
  * trailing-median flow by >= 10x (and a configurable absolute floor).
- * Logs anomalies so the advisor/daily summary can surface them.
+ * Logs anomalies and sends one notification per flagged day.
  *
  * This is what would have caught the 2024-06-05 event (15.6k gal vs 696 gal
  * median) in real time.
@@ -260,7 +278,10 @@ export async function refreshUtilityUsage(ctx) {
 
     if (lastTwoWeeks.length > 0) {
       for (const a of lastTwoWeeks) {
-        log(0, `ANOMALY: ${a.date} usage ${a.gallons.toFixed(0)} gal (${a.ratio.toFixed(1)}x trailing median ${a.trailing_median.toFixed(0)} gal) - possible leak or stuck zone`);
+        // ratio is null when the trailing median is zero (an empty house)
+        const multiple = a.ratio == null ? 'above' : `${a.ratio.toFixed(1)}x`;
+        log(0, `ANOMALY: ${a.date} usage ${a.gallons.toFixed(0)} gal (${multiple} trailing median ${a.trailing_median.toFixed(0)} gal) - possible leak or stuck zone`);
+        await alertUsageAnomaly(a);
       }
     } else {
       log(2, `Utility usage refresh: ${dailyRows.length} daily rows, no anomalies`);
