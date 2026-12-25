@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ReadableStream } from 'node:stream/web';
+import { setImmediate } from 'node:timers';
 
 import CONFIG from '../../src/config.js';
-import { closeDB, initDB } from '../../src/db/state.js';
+import { closeDB, getSystemState, initDB } from '../../src/db/state.js';
 
 // notify.js reads the webhook address once, when it is first imported.
 const WEBHOOK = 'http://webhook.test';
@@ -17,6 +19,9 @@ const ORIGINAL_METER = { ...CONFIG.api.aquahawk };
 
 let dir;
 let usage;
+let loginReply;
+let usageReply;
+let logins;
 let webhookReply;
 let alerts;
 
@@ -26,6 +31,13 @@ const unreachable = () => { throw new TypeError('fetch failed'); };
 
 function dayAgo(days) {
   return new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+}
+
+const acceptLogin = () => jsonResponse({ success: true }, { headers: { 'Set-Cookie': 'session=abc' } });
+
+/** Lets everything that is not waiting on a timer or an open reply finish. */
+async function settle() {
+  for (let i = 0; i < 20; i += 1) await new Promise(resolve => setImmediate(resolve));
 }
 
 function jsonResponse(payload, init = {}) {
@@ -48,15 +60,20 @@ beforeEach(() => {
   Object.assign(CONFIG.api.aquahawk, {
     district: 'example', username: 'user', password: 'pass', accountNumber: '000',
   });
+  logins = 0;
+  loginReply = acceptLogin;
+  usageReply = () => jsonResponse({ success: true, timeseries: usage });
   webhookReply = accept;
   alerts = [];
   globalThis.fetch = async (url, init = {}) => {
     const target = String(url);
     if (target === 'https://example.aquahawk.us/login') {
-      return jsonResponse({ success: true }, { headers: { 'Set-Cookie': 'session=abc' } });
+      logins += 1;
+      if (logins > 5) throw new Error('the meter client keeps signing in');
+      return loginReply(init);
     }
     if (target.startsWith('https://example.aquahawk.us/timeseries?')) {
-      return jsonResponse({ success: true, timeseries: usage });
+      return usageReply(init);
     }
     if (target === `${WEBHOOK}/notify`) {
       alerts.push(JSON.parse(init.body));
@@ -114,23 +131,23 @@ describe('Water meter leak alert', () => {
   }
 
   it('gives up on a webhook that never answers and tries again on the next scan', async () => {
-    usage = meterReadings(500, { [dayAgo(2)]: 9000 });
-    let contacted;
-    const waiting = new Promise(resolve => { contacted = resolve; });
+    usage = meterReadings(500, { [dayAgo(3)]: 9000, [dayAgo(2)]: 9000 });
+    const signals = [];
     webhookReply = ({ signal }) => new Promise((_, reject) => {
+      signals.push(signal);
       signal?.addEventListener('abort', () => reject(signal.reason));
-      contacted(signal);
     });
 
     mock.timers.enable({ apis: ['setTimeout'] });
     try {
       const scan = refreshUtilityUsage({});
-      const signal = await waiting;
-      assert.ok(signal, 'the webhook call has no time limit');
+      await settle();
+      assert.equal(signals.length, 2, 'several flagged days must share one wait');
+      assert.ok(signals.every(Boolean), 'the webhook call has no time limit');
       mock.timers.tick(9999);
-      assert.equal(signal.aborted, false);
+      assert.deepEqual(signals.map(signal => signal.aborted), [false, false]);
       mock.timers.tick(1);
-      assert.equal(signal.aborted, true);
+      assert.deepEqual(signals.map(signal => signal.aborted), [true, true]);
       assert.equal((await scan).error, undefined);
     } finally {
       mock.timers.reset();
@@ -138,14 +155,69 @@ describe('Water meter leak alert', () => {
 
     webhookReply = accept;
     await refreshUtilityUsage({});
-    assert.equal(alerts.length, 2);
+    assert.equal(alerts.length, 4);
   });
 
   it('finishes the alert before the daily run moves on, because a failed watering ends the process', async () => {
     usage = meterReadings(500, { [dayAgo(2)]: 9000 });
-    await runDailyIntegrations({ yesterdayWeather: null }, 6);
+    let release;
+    webhookReply = () => new Promise(resolve => { release = () => resolve(accept()); });
+
+    let finished = false;
+    const run = runDailyIntegrations({ yesterdayWeather: null }, 6).then(() => { finished = true; });
+    await settle();
     assert.equal(alerts.length, 1);
+    assert.equal(finished, false, 'the run moved on while the alert was still being sent');
+
+    release();
+    await run;
+    assert.equal(getSystemState(`usage_anomaly_alerted_${dayAgo(2)}`), 'true');
   });
+
+  it('signs in once more when the meter service refuses, then stops', async () => {
+    usage = meterReadings(500, { [dayAgo(2)]: 9000 });
+    const accepted = usageReply;
+    let refusals = 0;
+    usageReply = () => {
+      refusals += 1;
+      return refusals === 1 ? new Response('', { status: 401 }) : accepted();
+    };
+    assert.equal((await refreshUtilityUsage({})).error, undefined);
+    assert.equal(logins, 2);
+
+    logins = 0;
+    usageReply = () => new Response('', { status: 403 });
+    assert.match((await refreshUtilityUsage({})).error, /403/);
+    assert.equal(logins, 2);
+  });
+
+  for (const step of ['login', 'usage']) {
+    it(`gives up when the meter service starts its ${step} reply and never finishes it`, async () => {
+      let signal;
+      const stalled = init => {
+        signal = init.signal;
+        const body = new ReadableStream({
+          start(controller) {
+            signal.addEventListener('abort', () => controller.error(signal.reason));
+          },
+        });
+        return new Response(body, { status: 200, headers: { 'Set-Cookie': 'session=abc' } });
+      };
+      if (step === 'login') loginReply = stalled;
+      else usageReply = stalled;
+
+      mock.timers.enable({ apis: ['setTimeout'] });
+      try {
+        const scan = refreshUtilityUsage({});
+        await settle();
+        mock.timers.tick(30000);
+        assert.equal(signal.aborted, true, 'the time limit ended before the reply was read');
+        assert.ok((await scan).error);
+      } finally {
+        mock.timers.reset();
+      }
+    });
+  }
 
   it('alerts when the house normally uses no water at all', async () => {
     usage = meterReadings(0, { [dayAgo(2)]: 9000 });

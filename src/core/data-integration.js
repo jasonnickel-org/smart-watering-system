@@ -227,7 +227,9 @@ export async function runDailyIntegrations(ctx, month) {
 
 /**
  * Notify once per flagged day. The scan sees the same day for two weeks, so the
- * day is remembered, but only after the webhook accepted the alert.
+ * day is remembered, but only after the webhook accepted the alert. If that
+ * answer is lost, or the run dies before saving it, the alert is sent again:
+ * a repeat is better than a missed leak.
  */
 async function alertUsageAnomaly({ date, gallons, trailing_median: usual }) {
   const key = `usage_anomaly_alerted_${date}`;
@@ -283,8 +285,9 @@ export async function refreshUtilityUsage(ctx) {
         // ratio is null when the trailing median is zero (an empty house)
         const multiple = a.ratio == null ? 'above' : `${a.ratio.toFixed(1)}x`;
         log(0, `ANOMALY: ${a.date} usage ${a.gallons.toFixed(0)} gal (${multiple} trailing median ${a.trailing_median.toFixed(0)} gal) - possible leak or stuck zone`);
-        await alertUsageAnomaly(a);
       }
+      // Together, so an unreachable webhook costs the run one time limit, not one per day
+      await Promise.all(lastTwoWeeks.map(alertUsageAnomaly));
     } else {
       log(2, `Utility usage refresh: ${dailyRows.length} daily rows, no anomalies`);
     }
