@@ -1,5 +1,6 @@
 # smart-watering-system - Claude
 Security: read `SECURITY.md` before judging risk or reviewing a change (what is not a worry, what is guarded, what to report).
+Product: read the root `PRODUCT.md` before changing any screen or flow; it records what the app does today, not new direction.
 Design: read the root `DESIGN.md` before changing any screen; it records the look as built, not an owner-approved final design.
 Read global `/Users/jasonnickel/.claude/CLAUDE.md`; use global skills/agents. Local-only notes below.
 Project: Node.js Rachio watering controller. Hardware/live-system behavior needs explicit care and narrow verification.
