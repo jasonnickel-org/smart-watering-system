@@ -6,6 +6,8 @@ import './env.js';
 import { log } from './log.js';
 
 const WEBHOOK_URL = process.env.N8N_WEBHOOK_URL;
+// Callers wait for the answer, and systemd ends a whole run after 5 minutes.
+const NOTIFY_TIMEOUT_MS = 10000;
 
 /**
  * Send a notification. Resolves to true only when the webhook accepted it.
@@ -24,9 +26,12 @@ export async function notify(type, severity, subject, message, data = {}) {
     return false;
   }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), NOTIFY_TIMEOUT_MS);
   try {
     const response = await fetch(`${WEBHOOK_URL}/notify`, {
       method: 'POST',
+      signal: controller.signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         type,
@@ -42,6 +47,8 @@ export async function notify(type, severity, subject, message, data = {}) {
     log(0, `Notification webhook returned ${response.status}`);
   } catch (err) {
     log(0, `Notification webhook failed: ${err.message}`);
+  } finally {
+    clearTimeout(timeout);
   }
   return false;
 }

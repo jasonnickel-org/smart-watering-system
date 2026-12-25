@@ -217,8 +217,10 @@ export async function runDailyIntegrations(ctx, month) {
   // NDVI refresh (non-blocking, failures are logged but don't stop the run)
   refreshNDVIIfStale().catch(() => {});
 
-  // AquaHawk incremental pull + leak/anomaly scan (non-blocking)
-  refreshUtilityUsage(ctx).catch(err => log(1, `Utility usage refresh failed: ${err.message}`));
+  // AquaHawk incremental pull + leak/anomaly scan. Awaited: when watering failed,
+  // cli.js ends the process right after the run, which would cut off a leak alert.
+  // It handles its own errors, so a failed scan does not stop the run.
+  await refreshUtilityUsage(ctx);
 
   return results;
 }
