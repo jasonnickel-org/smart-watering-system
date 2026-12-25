@@ -44,19 +44,25 @@ export class AquaHawkClient {
     this._cookie = null;
   }
 
-  _fetch(path, { method = 'GET', headers = {}, body } = {}) {
+  /** Resolves to { response, text }. The time limit covers reading the reply too. */
+  async _fetch(path, { method = 'GET', headers = {}, body } = {}) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     const finalHeaders = { accept: 'application/json', ...headers };
     if (this._cookie) finalHeaders.cookie = this._cookie;
 
-    return fetch(`${this.baseUrl}${path}`, {
-      method,
-      headers: finalHeaders,
-      body,
-      signal: controller.signal,
-      redirect: 'manual',
-    }).finally(() => clearTimeout(timeout));
+    try {
+      const response = await fetch(`${this.baseUrl}${path}`, {
+        method,
+        headers: finalHeaders,
+        body,
+        signal: controller.signal,
+        redirect: 'manual',
+      });
+      return { response, text: await response.text() };
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   _captureSessionCookie(response) {
@@ -80,7 +86,7 @@ export class AquaHawkClient {
       password: this.password,
     }).toString();
 
-    const response = await this._fetch(LOGIN_PATH, {
+    const { response, text } = await this._fetch(LOGIN_PATH, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body,
@@ -92,7 +98,7 @@ export class AquaHawkClient {
 
     this._captureSessionCookie(response);
 
-    const payload = await response.json();
+    const payload = JSON.parse(text);
     if (payload?.success !== true) {
       throw new AuthenticationError(payload?.message || 'Authentication failed');
     }
@@ -127,19 +133,21 @@ export class AquaHawkClient {
       metrics: JSON.stringify(DEFAULT_METRICS),
     });
 
-    const response = await this._fetch(`${TIMESERIES_PATH}?${params.toString()}`);
+    const path = `${TIMESERIES_PATH}?${params.toString()}`;
+    let { response, text } = await this._fetch(path);
 
+    // An expired session needs one new login. A second refusal is final.
     if (response.status === 401 || response.status === 403) {
       this._cookie = null;
       await this.authenticate();
-      return this.getUsage({ start, end, interval });
+      ({ response, text } = await this._fetch(path));
     }
 
     if (!response.ok) {
       throw new Error(`AquaHawk /timeseries: HTTP ${response.status} ${response.statusText}`);
     }
 
-    const payload = await response.json();
+    const payload = JSON.parse(text);
     if (payload?.success !== true) {
       throw new Error(`AquaHawk /timeseries: ${payload?.message || 'request failed'}`);
     }
