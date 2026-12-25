@@ -4,7 +4,7 @@ What the app is today, for anyone about to change a screen or a flow. It records
 
 ## What it is
 
-A controller you run yourself that takes over scheduling for a Rachio sprinkler system (`README.md:5`). It wakes every hour (`deploy/taproot.timer:5`). Normal watering is decided between midnight and 1 am, hot-day cooling between 9 am and 9 pm except 1 to 4 pm (`src/config.js:182-184`); outside those hours it does nothing (`src/cli.js:316-319`). When the answer is water, it sends the command to Rachio, and it records why either way (`src/cli.js:404-476`).
+A controller you run yourself that takes over scheduling for a Rachio sprinkler system (`README.md:5`). It wakes every hour (`deploy/taproot.timer:5`). Normal watering is decided between midnight and 1 am, hot-day cooling from March to October between 9 am and 9 pm except 1 to 4 pm (`src/config.js:171-184`, `src/core/rule-engine.js:357-373`); at other times it does nothing (`src/cli.js:316-319`). When the answer is water, it sends the command to Rachio, and it records why either way (`src/cli.js:404-476`).
 
 ## Who uses it
 
@@ -27,12 +27,12 @@ Outside the web UI: a static status page rewritten after scheduled runs that fal
 ## Decisions already made
 
 1. **Fixed rules decide, AI only explains.** AI never changes a watering decision (`README.md:7`). It is off without a key (`src/ai/advisor.js:35-37`).
-2. **Watch first, then go live.** Setup writes Shadow mode on (`src/setup.js:252`): decisions are recorded, nothing is sent (`src/cli.js:438-444`). The command-line go-live asks for a week of runs, refuses if there are none, and asks for a yes (`src/go-live.js:47-110`). The Dashboard button asks for a yes but does not run those checks (`src/web/pages.js:564`, `src/web/action-handlers.js:220-226`). A missing `SHADOW_MODE` setting means Live (`src/config.js:38`).
-3. **Every decision has a reason, and every run is logged in steps:** decide, command, verify (`src/cli.js:401-476`). Verify means Rachio accepted the command, not that water was seen to flow (`:465-467`).
-4. **Local watering rules win** over scheduled, cooling and manual runs once turned on (`src/core/rule-engine.js:37-41`, `:142-146`, `src/cli.js:371-388`). They ship turned off (`restrictions.yaml`).
-5. **"Water now" is not "water no matter what".** It ignores the forecast, the daily limits and the fertilizer hold, but still stops for wind, recent rain, cold and local rules, and only waters zones that need it (`src/cli.js:346-399`).
+2. **Watch first, then go live.** Setup writes Shadow mode on (`src/setup.js:252`): decisions are recorded, nothing is sent (`src/cli.js:438-444`). The command-line go-live looks for 7 decisions in the last 7 days (fewer only warns), refuses if there are none or if the Rachio key or zones are missing, and asks for a yes (`src/go-live.js:47-110`). The Dashboard button asks for a yes but does not run those checks (`src/web/pages.js:564`, `src/web/action-handlers.js:220-226`). A missing `SHADOW_MODE` setting means Live (`src/config.js:38`).
+3. **Every decision has a reason, and is logged step by step as far as it gets:** decide, command, verify (`src/cli.js:401-476`). A skip stops at decide. Verify means Rachio accepted the command, not that water was seen to flow (`:465-467`).
+4. **Local watering rules win** over scheduled, cooling and manual runs once turned on (`src/core/rule-engine.js:37-41`, `:142-146`, `src/cli.js:371-388`). They ship turned off (`restrictions.yaml:14`). The short zone test does not check them (`src/cli.js:281-291`).
+5. **"Water now" is not "water no matter what".** It tries the normal decision first. Only if that says skip does it try again without the forecast, today's usage so far and the fertilizer hold; one run is still held to the gallon and cost cap (`src/cli.js:361-391`, `src/core/rule-engine.js:79-94`). It always stops for wind, recent rain, cold and local rules, and only waters zones that need it (`src/core/rule-engine.js:37-70`).
 6. **Rain has the last word.** A live rain reading, when the station gives one, is checked just before any command and cancels it (`src/cli.js:425-436`).
-7. **There is a daily limit.** The normal run stops at a gallon and a cost cap (`src/config.js:186-187`). When not everything fits, the zones that need it most go first and the rest wait; a zone is never cut short to fit (`src/core/rule-engine.js:75-94`).
+7. **There is a daily limit.** The normal run stops at a gallon and a cost cap (`src/config.js:186-187`). Zones go in an order set by dryness, sun and the priority you give them, and any that does not fit waits; a zone is never cut short to fit (`src/core/rule-engine.js:72-94`, `:317-323`).
 8. **Hot-day cooling is separate:** short runs on dry lawn zones only, never on drip (`src/core/rule-engine.js:173-193`).
 9. **Moisture is an estimate and the Dashboard says so** (`src/web/pages.js:749`). Water Taproot commanded and the whole-house meter, when connected, are shown as two separate things (`:726-745`).
 10. **When the weather station is down it keeps going** on a recent reading, then the forecast, then fixed defaults, and sends an alert as the outage gets longer (`src/weather.js:28-99`, `:186-219`).
