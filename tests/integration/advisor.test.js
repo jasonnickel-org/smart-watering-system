@@ -16,8 +16,12 @@ import {
   collectAdvisorInsights,
   generateSummaryNarrative,
 } from '../../src/ai/advisor.js';
+import CONFIG from '../../src/config.js';
 
 const tempDirs = [];
+
+// Relative dates: the lookback windows end today, so fixed dates age out.
+const daysAgo = days => new Date(Date.now() - days * 86_400_000).toISOString();
 
 function makeTempDBPath() {
   const dir = mkdtempSync(join(tmpdir(), 'taproot-advisor-'));
@@ -49,9 +53,9 @@ describe('Advisor insights', () => {
       );
     }
 
-    logPrecipitationAudit('2026-03-20', 0.42, 0.10, 0.10);
-    logPrecipitationAudit('2026-03-21', 0.35, 0.09, 0.09);
-    logPrecipitationAudit('2026-03-22', 0.38, 0.11, 0.11);
+    logPrecipitationAudit(daysAgo(3).slice(0, 10), 0.42, 0.10, 0.10);
+    logPrecipitationAudit(daysAgo(2).slice(0, 10), 0.35, 0.09, 0.09);
+    logPrecipitationAudit(daysAgo(1).slice(0, 10), 0.38, 0.11, 0.11);
 
     for (let index = 0; index < 5; index += 1) {
       logFlowAudit('zone-3', 3, 10, 13);
@@ -64,7 +68,9 @@ describe('Advisor insights', () => {
     assert.ok(insights.some(insight => insight.kind === 'flow-calibration' && /Zone 3/.test(insight.title)));
   });
 
-  it('uses stored monthly vegetation history as a background advisor signal', () => {
+  it('uses stored monthly vegetation history as a background advisor signal', t => {
+    // The signal depends on the season (quiet in winter), so the clock is pinned.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-04-01T12:00:00Z') });
     initDB(makeTempDBPath());
 
     const readings = [
@@ -77,7 +83,7 @@ describe('Advisor insights', () => {
     ];
 
     readings.forEach(([from, to, mean], index) => {
-      saveNDVIReading(39.7322, -105.2194, {
+      saveNDVIReading(CONFIG.location.lat, CONFIG.location.lon, {
         from,
         to,
         mean,
