@@ -20,6 +20,9 @@ import { formatTimestamp } from '../../src/time.js';
 
 const tempDirs = [];
 
+// Relative dates: the lookback windows end today, so fixed dates age out.
+const daysAgo = days => new Date(Date.now() - days * 86_400_000).toISOString();
+
 afterEach(() => {
   closeDB();
   while (tempDirs.length > 0) {
@@ -117,16 +120,16 @@ describe('NDVI history storage', () => {
     initDB(dbPath);
 
     saveNDVIReading(39.7, -105.2, {
-      from: '2026-01-01T00:00:00Z',
-      to: '2026-01-17T23:59:59Z',
+      from: daysAgo(30),
+      to: daysAgo(14),
       mean: 0.42,
       min: 0.21,
       max: 0.63,
       samples: 12,
     });
     saveNDVIReading(39.8, -105.3, {
-      from: '2026-01-01T00:00:00Z',
-      to: '2026-01-17T23:59:59Z',
+      from: daysAgo(30),
+      to: daysAgo(14),
       mean: 0.12,
       min: 0.05,
       max: 0.19,
