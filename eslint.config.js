@@ -1,6 +1,8 @@
 // Minimal ESLint flat config - catches real bugs, no style opinions.
 
 export default [
+  // Git-ignored personal data; its Python venv ships third-party JS.
+  { ignores: ['.private/'] },
   {
     files: ['src/**/*.js', 'tests/**/*.js'],
     languageOptions: {
